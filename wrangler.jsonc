@@ -2,6 +2,11 @@
   "name": "arkham-solar",
   "main": "worker/index.js",
   "compatibility_date": "2026-07-15",
+  // AR-1: serve only on the custom domains (arkhamsolar.com, www.arkhamsolar.com,
+  // attached in the dashboard). Never add `routes` or custom domains here.
+  // workers.dev and preview URLs bypass the zone WAF rule, so keep them off.
+  "workers_dev": false,
+  "preview_urls": false,
   "assets": {
     "directory": "./build",
     "binding": "ASSETS",
@@ -9,6 +14,28 @@
     "run_worker_first": ["/api/*"]
   },
   "vars": {
-    "FROM_EMAIL": "Arkham Solar Website <website@arkhamsolar.com>"
-  }
+    "FROM_EMAIL": "Arkham Solar Website <website@arkhamsolar.com>",
+    // Turnstile is mandatory: without TURNSTILE_SECRET_KEY every submission
+    // fails closed (503). Set the secret before deploying this config.
+    "TURNSTILE_REQUIRED": "true"
+  },
+  // Layer 1, per-location pre-filter (not authoritative): 5 requests per IP
+  // and form per 60 s, checked before the body is read. Namespace 2101 is
+  // reserved for Arkham (1001-1004, 1101, 1102 are used by other projects).
+  "ratelimits": [
+    { "name": "FORM_RATE_LIMITER", "namespace_id": "2101", "simple": { "limit": 5, "period": 60 } }
+  ],
+  // Layer 2, authoritative email budget (worker/limiter.js): SQLite-backed
+  // Durable Objects, exact across locations. Per client 3 sends / 10 min;
+  // site-wide 20 / hour and 60 / 24 h. Fails closed.
+  // The migration is applied by `wrangler deploy`. Worker versions created
+  // before it cannot be restored with `wrangler rollback`; roll back with the
+  // hardened fallback entry instead: `wrangler deploy worker/fallback.js` (see the handoff).
+  "durable_objects": {
+    "bindings": [{ "name": "EMAIL_BUDGET", "class_name": "EmailBudgetLimiter" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["EmailBudgetLimiter"] }]
+  // Secrets (set with `wrangler secret put`, never in this file):
+  //   RESEND_API_KEY, TO_EMAIL, TURNSTILE_SECRET_KEY
+  // Local-only variables (never set in production): ALLOWED_HOSTS, RESEND_API_URL.
 }

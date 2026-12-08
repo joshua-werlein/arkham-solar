@@ -4,27 +4,35 @@ import FacebookIcon from '../components/FacebookIcon';
 import heroBg from '../ApexSolar.png';
 import Seo from '../components/Seo';
 import { SITE } from "../config/site";
+import Turnstile, { TURNSTILE_SITE_KEY } from '../components/Turnstile';
 
 export default function Contact() {
   const [form, setForm] = useState({ name: '', email: '', phone: '', subject: '', message: '', company: '' });
   const [submitted, setSubmitted] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileReset, setTurnstileReset] = useState(0);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (TURNSTILE_SITE_KEY && !turnstileToken) {
+      setError('Please complete the verification check above the Send button.');
+      return;
+    }
     setSending(true);
     setError('');
     try {
       const res = await fetch('/api/contact', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(form),
+        body: JSON.stringify(TURNSTILE_SITE_KEY ? { ...form, turnstileToken } : form),
       });
       if (!res.ok) throw new Error('send failed');
       setSubmitted(true);
     } catch {
       setError('Something went wrong sending your message. Please try again, or call/text us at (715) 210-9610.');
+      if (TURNSTILE_SITE_KEY) setTurnstileReset(n => n + 1);
     } finally {
       setSending(false);
     }
@@ -118,6 +126,7 @@ export default function Contact() {
                 </div>
                 {/* Honeypot field — hidden from humans, catches spam bots */}
                 <input type="text" name="company" value={form.company} onChange={e => setForm({ ...form, company: e.target.value })} tabIndex="-1" autoComplete="off" style={{ position: 'absolute', left: '-9999px', height: 0, opacity: 0 }} aria-hidden="true" />
+                <Turnstile action="contact" onToken={setTurnstileToken} resetKey={turnstileReset} />
                 {error && (
                   <p role="alert" style={{ color: 'var(--stone)', fontSize: 14, lineHeight: 1.6 }}>{error}</p>
                 )}

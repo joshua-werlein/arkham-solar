@@ -1,0 +1,9 @@
+# Local `wrangler dev` only. Copy to .dev.vars (gitignored). Never use production values.
+ALLOWED_HOSTS=localhost,127.0.0.1
+# Fake key plus a loopback mock mail server (honoured only on localhost).
+RESEND_API_KEY=local-fake-key
+RESEND_API_URL=http://127.0.0.1:8798/emails
+TO_EMAIL=inbox@example.test
+# Cloudflare Turnstile test secret: always passes (2x...AA always fails).
+# Pair it with the test site key 1x00000000000000000000AA at build time.
+TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA

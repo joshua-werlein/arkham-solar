@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { ArrowRight, ArrowLeft, CheckCircle, Sun, Building2, HardHat, Zap, Home, Factory, Wrench, Shield } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import Seo from '../components/Seo';
+import Turnstile, { TURNSTILE_SITE_KEY } from '../components/Turnstile';
 
 const steps = ['Project Type', 'Project Details', 'Your Info', 'Review & Submit'];
 
@@ -50,6 +51,8 @@ export default function Quote() {
   const [submitted, setSubmitted] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileReset, setTurnstileReset] = useState(0);
   const [announcement, setAnnouncement] = useState('');
 
   const prevStepRef = useRef(step);
@@ -120,6 +123,10 @@ export default function Quote() {
       focusFirstError(fieldErrors);
       return;
     }
+    if (TURNSTILE_SITE_KEY && !turnstileToken) {
+      setError('Please complete the verification check above the Submit button.');
+      return;
+    }
     setSending(true);
     setError('');
     try {
@@ -129,12 +136,14 @@ export default function Quote() {
         body: JSON.stringify({
           ...data,
           projectType: projectTypes.find(p => p.id === data.projectType)?.label || data.projectType,
+          ...(TURNSTILE_SITE_KEY ? { turnstileToken } : {}),
         }),
       });
       if (!res.ok) throw new Error('send failed');
       setSubmitted(true);
     } catch {
       setError('Something went wrong submitting your request. Please try again, or call/text us at (715) 210-9610.');
+      if (TURNSTILE_SITE_KEY) setTurnstileReset(n => n + 1);
     } finally {
       setSending(false);
     }
@@ -391,6 +400,9 @@ export default function Quote() {
                     <div style={{ color: 'var(--stone)', fontSize: 14, lineHeight: 1.6 }}>{data.notes}</div>
                   </div>
                 )}
+              </div>
+              <div style={{ marginTop: 24 }}>
+                <Turnstile action="quote" onToken={setTurnstileToken} resetKey={turnstileReset} />
               </div>
             </div>
           )}
